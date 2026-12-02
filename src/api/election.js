@@ -13,7 +13,13 @@ const clean = (v, max) => {
 const orNull = (v) => (v === '' || v === undefined ? null : v);
 
 // ---------- Унших ----------
-export const listParties = (db = getDb()) => [...(db.parties || [])].sort((a, b) => a.name.localeCompare(b.name, 'mn'));
+// Бүртгэлийн дугаараар (№), дугааргүй бол нэрээр эрэмбэлнэ
+export const listParties = (db = getDb()) =>
+  [...(db.parties || [])].sort((a, b) => (a.regNo ?? 1e9) - (b.regNo ?? 1e9) || a.name.localeCompare(b.name, 'mn'));
+
+/** Сошиал хуудсуудыг мөр мөрөөр нь задлаж, зөвхөн http(s) холбоосыг үлдээнэ */
+export const socialLinksOf = (p) =>
+  String(p?.socialLinks || '').split(/\s*\n\s*/).filter((u) => /^https?:\/\//i.test(u));
 export const listCandidates = (db = getDb()) =>
   [...(db.candidates || [])].sort((a, b) => Number(b.featured) - Number(a.featured) || a.fullName.localeCompare(b.fullName, 'mn'));
 export const partyById = (db, id) => (db.parties || []).find((p) => p.id === Number(id)) || null;
@@ -48,6 +54,9 @@ export function validateParty(data) {
   if (!clean(data.name)) errors.name = 'Намын нэрийг оруулна уу.';
   if (data.foundedOn && Number.isNaN(Date.parse(data.foundedOn))) errors.foundedOn = 'Огноо буруу байна.';
   if (data.website && !/^https?:\/\//i.test(clean(data.website))) errors.website = 'http:// эсвэл https://-ээр эхэлнэ.';
+  const bad = String(data.socialLinks || '').split('\n').map((u) => u.trim()).filter((u) => u && !/^https?:\/\/\S+$/i.test(u));
+  if (bad.length) errors.socialLinks = `Холбоос буруу: ${bad[0]} (мөр бүрд https://… нэг холбоос)`;
+  if (data.regNo && !(Number(data.regNo) > 0)) errors.regNo = 'Дугаар эерэг тоо байна.';
   if (Object.keys(errors).length) throw new AppError('Мэдээллээ шалгана уу.', errors);
 }
 
@@ -72,6 +81,8 @@ export async function saveParty(user, data, logoFile) {
       chairman: orNull(clean(data.chairman, 100)),
       description: orNull(clean(data.description)),
       website: orNull(clean(data.website, 300)),
+      regNo: data.regNo ? Number(data.regNo) : null,
+      socialLinks: orNull(String(data.socialLinks || '').split('\n').map((u) => u.trim()).filter(Boolean).join('\n')),
       updatedAt: now(),
     });
     addLog(d, user.id, data.id ? 'Нам зассан' : 'Нам нэмсэн', p.name.slice(0, 80));

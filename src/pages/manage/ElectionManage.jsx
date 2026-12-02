@@ -131,7 +131,10 @@ function PartyForm({ initial, onClose }) {
       footer={<><button className="btn btn-ghost" onClick={onClose}>Болих</button><button className="btn btn-primary" onClick={save} disabled={busy}>{busy && <Spinner />} Хадгалах</button></>}>
       <div className="form-grid">
         {error && <Alert tone="error" title={error} />}
-        <Field label="Намын нэр" required error={errors.name}><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
+        <div className="form-row-2 reg-row">
+          <Field label="№" error={errors.regNo} hint="Бүртгэлийн дугаар"><input className="input" inputMode="numeric" value={f.regNo || ''} onChange={(e) => set('regNo', e.target.value.replace(/\D/g, ''))} /></Field>
+          <Field label="Намын нэр" required error={errors.name}><input className="input" value={f.name} onChange={(e) => set('name', e.target.value)} /></Field>
+        </div>
         <div className="form-row-3">
           <Field label="Товчлол"><input className="input" value={f.shortName || ''} onChange={(e) => set('shortName', e.target.value)} placeholder="МАН, АН…" /></Field>
           <Field label="Байгуулагдсан" error={errors.foundedOn}><input className="input" type="date" value={f.foundedOn || ''} onChange={(e) => set('foundedOn', e.target.value)} /></Field>
@@ -139,6 +142,7 @@ function PartyForm({ initial, onClose }) {
         </div>
         <Field label="Дарга"><input className="input" value={f.chairman || ''} onChange={(e) => set('chairman', e.target.value)} /></Field>
         <Field label="Вэб сайт" error={errors.website}><input className="input" value={f.website || ''} onChange={(e) => set('website', e.target.value)} placeholder="https://" /></Field>
+        <Field label="Сошиал хуудас" error={errors.socialLinks} hint="Мөр бүрд нэг холбоос (Facebook, X…)"><textarea className="textarea" rows={2} value={f.socialLinks || ''} onChange={(e) => set('socialLinks', e.target.value)} placeholder="https://www.facebook.com/…" /></Field>
         <Field label="Лого"><input type="file" accept=".jpg,.jpeg,.png,.webp" onChange={(e) => setLogo(e.target.files?.[0] || null)} /></Field>
         <Field label="Танилцуулга"><textarea className="textarea" rows={4} value={f.description || ''} onChange={(e) => set('description', e.target.value)} /></Field>
       </div>
@@ -198,10 +202,12 @@ export default function ElectionManage() {
           )
         ) : !parties.length ? <Empty icon={Landmark} title="Нам алга" text="«Нам нэмэх» дарж эхлээрэй." /> : (
           <div className="table-wrap"><table className="table">
-            <thead><tr><th>Нам</th><th>Байгуулагдсан</th><th>Дарга</th><th>Нэр дэвшигч</th><th /></tr></thead>
+            <thead><tr><th>№</th><th>Нам</th><th>Товч нэр</th><th>Байгуулагдсан</th><th>Дарга</th><th>Нэр дэвшигч</th><th /></tr></thead>
             <tbody>{parties.map((p) => (
               <tr key={p.id}>
+                <td className="muted">{p.regNo ?? '—'}</td>
                 <td><span className="party-line" style={{ '--party': p.color || 'var(--muted)' }}><span className="party-dot" /><span className="cell-title">{p.name}</span></span></td>
+                <td>{p.shortName || '—'}</td>
                 <td>{p.foundedOn?.slice(0, 10) || '—'}</td>
                 <td>{p.chairman || '—'}</td>
                 <td>{partyMembers(db, p.id).length}</td>
