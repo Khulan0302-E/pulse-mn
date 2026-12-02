@@ -140,6 +140,7 @@ function Header() {
           ))}
           <NavLink to="/aimag">Аймгууд</NavLink>
           <NavLink to="/songuuli" className="nav-election">Сонгууль</NavLink>
+          <NavLink to="/cholot">Чөлөөт</NavLink>
         </nav>
         <div className="header-actions">
           {user ? (
@@ -178,6 +179,7 @@ function Footer() {
         <div className="footer-links">
           {CATEGORIES.map((c) => <Link key={c.id} to={`/category/${c.slug}`}>{c.name}</Link>)}
           <Link to="/songuuli">Сонгууль</Link>
+          <Link to="/cholot">Чөлөөт</Link>
         </div>
         <p className="muted small footer-note">© {new Date().getFullYear()} Freshest News · Хувийн мэдээллийг Хүний хувийн мэдээлэл хамгаалах тухай хуулийн дагуу боловсруулна.</p>
       </div>

@@ -1,6 +1,6 @@
 // FR-PUB-004: нүүр хуудсанд мэдээг төрлөөр ангилан харуулах
-import { Link, useParams } from 'react-router-dom';
-import { Newspaper } from 'lucide-react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Newspaper, FileSignature } from 'lucide-react';
 import { useDb } from '../lib/useDb';
 import { CATEGORIES } from '../lib/constants';
 import { listPublished } from '../api/news';
@@ -11,6 +11,7 @@ import LatestShowcase from '../components/LatestShowcase';
 import { Empty } from '../components/ui';
 import { timeAgo } from '../lib/format';
 import NotFound from './NotFound';
+import Petitions from '../components/Petitions';
 
 function Popular({ list }) {
   return (
@@ -35,8 +36,12 @@ function Popular({ list }) {
 export default function Home() {
   useDb();
   const { slug } = useParams();
+  const [params, setParams] = useSearchParams();
   const cat = slug ? CATEGORIES.find((c) => c.slug === slug) : null;
   if (slug && !cat) return <NotFound />;
+  // Улс төр ангилалд «Нийтийн өргөдөл» таб
+  const hasPetitions = cat?.slug === 'politics';
+  const petitionTab = hasPetitions && params.get('tab') === 'urgudul';
 
   const all = listPublished();
   const items = cat ? all.filter((n) => n.categoryId === cat.id) : all;
@@ -62,9 +67,21 @@ export default function Home() {
       {cat && (
         <div className="cat-head" style={{ '--c': cat.color }}>
           <h1>{cat.name}</h1>
-          <span className="muted">{items.length} мэдээ</span>
+          {hasPetitions ? (
+            <div className="cat-tabs" role="tablist">
+              <button role="tab" aria-selected={!petitionTab} className={`cat-tab ${!petitionTab ? 'active' : ''}`} onClick={() => setParams({})}>
+                <Newspaper size={15} /> Мэдээ <span className="muted">{items.length}</span>
+              </button>
+              <button role="tab" aria-selected={petitionTab} className={`cat-tab ${petitionTab ? 'active' : ''}`} onClick={() => setParams({ tab: 'urgudul' })}>
+                <FileSignature size={15} /> Нийтийн өргөдөл
+              </button>
+            </div>
+          ) : (
+            <span className="muted">{items.length} мэдээ</span>
+          )}
         </div>
       )}
+      {petitionTab ? <Petitions /> : (<>
       {featured.length > 0 && (
         <section aria-labelledby="featured-title">
           <h2 id="featured-title" className="section-title top">Онцлох мэдээ</h2>
@@ -120,6 +137,7 @@ export default function Home() {
           {popular.length > 0 && <Popular list={popular} />}
         </aside>
       </div>
+      </>)}
     </div>
   );
 }
