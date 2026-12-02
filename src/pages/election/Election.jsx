@@ -30,7 +30,8 @@ export function PartyChip({ party }) {
 function CandidateCard({ c, party }) {
   const age = ageOf(c.birthYear);
   return (
-    <Link to={`/songuuli/ner-devshigch/${c.id}`} className="cand-card">
+    <Link to={`/songuuli/ner-devshigch/${c.id}`} className={`cand-card ${c.featured ? 'is-featured' : ''}`}>
+      {c.featured && <span className="cand-star" title="Онцлох нэр дэвшигч"><Star size={13} fill="currentColor" /></span>}
       <Portrait c={c} />
       <div className="cand-body">
         <h3>{c.fullName}</h3>
@@ -62,8 +63,9 @@ function FeaturedCandidates({ list, db }) {
             <Link key={c.id} to={`/songuuli/ner-devshigch/${c.id}`} className="feat-cand" style={{ '--party': party?.color || 'var(--accent)' }}>
               <Portrait c={c} size="lg" />
               <div className="feat-cand-body">
-                <span className="party-line"><span className="party-dot" />{party ? party.name : 'Бие даагч'}</span>
+                <span className="feat-label"><Star size={12} fill="currentColor" /> Онцлох нэр дэвшигч</span>
                 <h3>{c.fullName}</h3>
+                <span className="party-line"><span className="party-dot" />{party ? party.name : 'Бие даагч'}</span>
                 <p className="muted small">{[age && `${age} настай`, c.district, c.position].filter(Boolean).join(' · ')}</p>
                 {c.bio && <p className="clamp-2 small">{c.bio}</p>}
               </div>
@@ -143,7 +145,7 @@ export default function Election() {
   const candCount = (db.candidates || []).length - mpCount;
   const asked = params.get('tab');
   const tab = ['namuud', 'gishuud', 'ner-devshigchid'].includes(asked) ? asked : mpCount && !candCount ? 'gishuud' : 'ner-devshigchid';
-  const featured = listCandidates(db).filter((c) => c.featured).slice(0, 6);
+  const featured = listCandidates(db).filter((c) => c.featured).slice(0, 8);
   const tabBtn = (id, icon, label, count) => (
     <button role="tab" aria-selected={tab === id} className={`tab ${tab === id ? 'active' : ''}`} onClick={() => setParams({ tab: id })}>
       {icon} {label} <span className="tab-count">{count}</span>
@@ -156,8 +158,8 @@ export default function Election() {
         <h1>Нэр дэвшигчид ба намууд</h1>
         <p className="muted">Нэр дэвшигч бүрийн нас, боловсрол, өмнөх сонгуулийн оролцоо, намын мэдээллийг нэг дороос.</p>
       </div>
-      <ParliamentCharts db={db} />
       <FeaturedCandidates list={featured} db={db} />
+      <ParliamentCharts db={db} />
       <div className="tabs" role="tablist">
         {tabBtn('ner-devshigchid', <Users size={15} />, 'Нэр дэвшигчид', candCount)}
         {tabBtn('gishuud', <Building2 size={15} />, 'УИХ-ын гишүүд', mpCount)}

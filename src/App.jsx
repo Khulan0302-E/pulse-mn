@@ -31,6 +31,7 @@ import AdminNews from './pages/admin/News';
 import Integrations from './pages/admin/Integrations';
 import System from './pages/admin/System';
 import Election from './pages/election/Election';
+import Free from './pages/Free';
 import CandidatePage from './pages/election/CandidatePage';
 import PartyPage from './pages/election/PartyPage';
 import ElectionManage from './pages/manage/ElectionManage';
@@ -93,6 +94,8 @@ export default function App() {
         <Route path="songuuli" element={<Election />} />
         <Route path="songuuli/ner-devshigch/:id" element={<CandidatePage />} />
         <Route path="songuuli/nam/:id" element={<PartyPage />} />
+        <Route path="cholot" element={<Free />} />
+        <Route path="cholot/:id" element={<Free />} />
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
         <Route path="notifications" element={<RequireAuth><Notifications /></RequireAuth>} />

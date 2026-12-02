@@ -2,7 +2,36 @@
 import { Link, useParams } from 'react-router-dom';
 import { ChevronRight, GraduationCap, Vote, Star, Building2, ExternalLink } from 'lucide-react';
 import { useDb } from '../../lib/useDb';
-import { candidateById, partyById, ageOf, socialLinksOf, GENDERS } from '../../api/election';
+import { candidateById, partyById, ageOf, socialLinksOf, GENDERS, setCandidateFeatured } from '../../api/election';
+import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
+import { ROLES } from '../../lib/constants';
+import { useState } from 'react';
+
+/** Редактор, админ нэр дэвшигчийг шууд энэ хуудаснаас «Онцлох» болгоно */
+function FeatureCandidateButton({ c }) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (![ROLES.EDITOR, ROLES.ADMIN].includes(user?.role)) return null;
+  const on = Boolean(c.featured);
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      await setCandidateFeatured(user, c.id, !on);
+      toast.success(on ? 'Онцлохоос хаслаа.' : '«Онцлох нэр дэвшигч» болголоо.');
+    } catch (e) {
+      toast.error(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button type="button" className={`btn btn-sm btn-secondary featured-toggle ${on ? 'on' : ''}`} onClick={toggle} disabled={busy} aria-pressed={on}>
+      <Star size={14} fill={on ? 'currentColor' : 'none'} /> {on ? 'Онцлохоос хасах' : 'Онцлох болгох'}
+    </button>
+  );
+}
 import { Portrait, PartyChip } from './Election';
 import NotFound from '../NotFound';
 
@@ -27,7 +56,8 @@ export default function CandidatePage() {
         </div>
         <div className="cand-profile-body">
           {c.isMp && <span className="badge badge-blue mp-badge"><Building2 size={12} /> УИХ-ын гишүүн</span>}{' '}
-          {c.featured && <span className="badge badge-amber"><Star size={12} /> Онцлох нэр дэвшигч</span>}
+          {c.featured && <span className="badge badge-amber"><Star size={12} /> Онцлох нэр дэвшигч</span>}{' '}
+          <FeatureCandidateButton c={c} />
           <h1>{c.fullName}</h1>
           <PartyChip party={party} />
           <dl className="party-facts mt-16">
