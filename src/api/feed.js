@@ -12,7 +12,7 @@ export const PAGE_SIZE = 20;
 
 export const REACTIONS = [
   { kind: 'like', emoji: '👍', label: 'Таалагдлаа' },
-  { kind: 'love', emoji: '❤️', label: '3үрх' },
+  { kind: 'love', emoji: '❤️', label: 'Жүлх' },
   { kind: 'haha', emoji: '😆', label: 'Инээдтэй' },
   { kind: 'sad', emoji: '😢', label: 'Гунигтай' },
   { kind: 'angry', emoji: '😡', label: 'Уурласан' },
