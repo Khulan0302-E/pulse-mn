@@ -25,6 +25,11 @@ export const listCandidates = (db = getDb()) =>
 export const partyById = (db, id) => (db.parties || []).find((p) => p.id === Number(id)) || null;
 export const candidateById = (db, id) => (db.candidates || []).find((c) => c.id === Number(id)) || null;
 export const partyMembers = (db, partyId) => listCandidates(db).filter((c) => c.partyId === Number(partyId));
+/** УИХ-ын одоогийн гишүүд: албан тушаалаар (дарга, дэд дарга эхэндээ), дараа нь нэрээр */
+const ROLE_RANK = (c) => (/^УИХ-ын дарга/.test(c.position || '') ? 0 : /^УИХ-ын дэд дарга/.test(c.position || '') ? 1 : 2);
+export const listMps = (db = getDb()) =>
+  (db.candidates || []).filter((c) => c.isMp).sort((a, b) => ROLE_RANK(a) - ROLE_RANK(b) || a.fullName.localeCompare(b.fullName, 'mn'));
+export const GENDERS = { female: 'Эмэгтэй', male: 'Эрэгтэй' };
 
 export function ageOf(birthYear) {
   const y = Number(birthYear);
@@ -117,6 +122,9 @@ export function validateCandidate(data) {
   if (data.birthYear && (!Number.isInteger(y) || y < 1900 || y > new Date().getFullYear() - 18)) {
     errors.birthYear = 'Төрсөн оныг зөв оруулна уу (жишээ: 1975).';
   }
+  const ec = Number(data.electedCount);
+  if (data.electedCount && (!Number.isInteger(ec) || ec < 0 || ec > 20)) errors.electedCount = '0–20 хооронд тоо оруулна.';
+  if (data.sourceUrl && !/^https?:\/\/\S+$/i.test(clean(data.sourceUrl))) errors.sourceUrl = 'http:// эсвэл https://-ээр эхэлнэ.';
   if (Object.keys(errors).length) throw new AppError('Мэдээллээ шалгана уу.', errors);
 }
 
@@ -143,6 +151,10 @@ export async function saveCandidate(user, data, photoFile) {
       electionHistory: cleanRows(data.electionHistory, ['year', 'election', 'district', 'party', 'result', 'votes']),
       bio: orNull(clean(data.bio)),
       featured: Boolean(data.featured),
+      isMp: Boolean(data.isMp),
+      electedCount: data.electedCount ? Number(data.electedCount) : null,
+      gender: GENDERS[data.gender] ? data.gender : null,
+      sourceUrl: orNull(clean(data.sourceUrl, 500)),
       updatedAt: now(),
     });
     addLog(d, user.id, data.id ? 'Нэр дэвшигч зассан' : 'Нэр дэвшигч нэмсэн', c.fullName.slice(0, 80));

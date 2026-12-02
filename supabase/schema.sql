@@ -663,3 +663,10 @@ notify pgrst, 'reload schema';
 -- 2026-12-02: намын бүртгэлийн дугаар, сошиал хуудас (өгөгдлийг update-2026-12-02.sql оруулна)
 alter table public.parties add column if not exists reg_no int;
 alter table public.parties add column if not exists social_links text;
+
+-- 2026-12-02 (2): УИХ-ын гишүүд (update-2026-12-02-mps.sql)
+alter table public.candidates add column if not exists is_mp         boolean not null default false;
+alter table public.candidates add column if not exists elected_count int check (elected_count is null or elected_count between 0 and 20);
+alter table public.candidates add column if not exists gender        varchar(10) check (gender is null or gender in ('male', 'female'));
+alter table public.candidates add column if not exists source_url    varchar(500);
+alter table public.candidates add column if not exists social_links  text;

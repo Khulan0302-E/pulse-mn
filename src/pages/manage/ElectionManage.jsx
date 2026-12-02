@@ -1,13 +1,13 @@
 // Редактор, Админ: нэр дэвшигч, нам нэмэх / засах / устгах, онцлох нэр дэвшигч сонгох
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, PenLine, Trash2, Star, Users, Landmark, X, ExternalLink } from 'lucide-react';
+import { Plus, PenLine, Trash2, Star, Users, Landmark, X, ExternalLink, Search } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { useDb } from '../../lib/useDb';
 import {
   listCandidates, listParties, partyById, partyMembers, ageOf, saveCandidate, saveParty,
-  deleteCandidate, deleteParty, setCandidateFeatured, ELECTION_RESULTS,
+  deleteCandidate, deleteParty, setCandidateFeatured, ELECTION_RESULTS, GENDERS,
 } from '../../api/election';
 import { Modal, Confirm, Field, Empty, Spinner, Alert } from '../../components/ui';
 import { Portrait } from '../election/Election';
@@ -42,6 +42,7 @@ function CandidateForm({ initial, onClose }) {
   const db = useDb();
   const [f, setF] = useState({
     fullName: '', birthYear: '', partyId: '', district: '', position: '', bio: '', featured: false,
+    isMp: false, electedCount: '', gender: '', sourceUrl: '',
     ...initial,
     education: initial?.education?.length ? initial.education : [{}],
     electionHistory: initial?.electionHistory || [],
@@ -82,6 +83,24 @@ function CandidateForm({ initial, onClose }) {
           <Field label="Тойрог"><input className="input" value={f.district || ''} onChange={(e) => set('district', e.target.value)} placeholder="Жишээ: Увс аймаг, 4-р тойрог" /></Field>
           <Field label="Одоогийн албан тушаал"><input className="input" value={f.position || ''} onChange={(e) => set('position', e.target.value)} /></Field>
         </div>
+        <div className="form-row-3">
+          <Field label="Хүйс">
+            <select className="select" value={f.gender || ''} onChange={(e) => set('gender', e.target.value)}>
+              <option value="">—</option>
+              {Object.entries(GENDERS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+          <Field label="УИХ-д сонгогдсон тоо" error={errors.electedCount}>
+            <input className="input" inputMode="numeric" maxLength={2} value={f.electedCount ?? ''} onChange={(e) => set('electedCount', e.target.value.replace(/\D/g, ''))} />
+          </Field>
+          <Field label="Эх сурвалж (холбоос)" error={errors.sourceUrl}>
+            <input className="input" value={f.sourceUrl || ''} onChange={(e) => set('sourceUrl', e.target.value)} placeholder="https://parliament.mn/member/…" />
+          </Field>
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={Boolean(f.isMp)} onChange={(e) => set('isMp', e.target.checked)} />
+          <span><strong>УИХ-ын одоогийн гишүүн</strong> — «УИХ-ын гишүүд» хэсэг болон бүрэлдэхүүний графикт тоологдоно</span>
+        </label>
         <Field label="Зураг" hint="JPG, PNG, WEBP. Хувийн мэдээлэл (хаяг, утас, гэр бүл) оруулахгүй.">
           <div className="row">
             <Portrait c={{ ...f, photoUrl: photo ? URL.createObjectURL(photo) : f.photoUrl }} size="sm" />
@@ -158,7 +177,12 @@ export default function ElectionManage() {
   const [editC, setEditC] = useState(null);
   const [editP, setEditP] = useState(null);
   const [del, setDel] = useState(null);
-  const candidates = listCandidates(db);
+  const [q, setQ] = useState('');
+  const [kind, setKind] = useState('');
+  const allCandidates = listCandidates(db);
+  const candidates = allCandidates
+    .filter((c) => !kind || (kind === 'mp' ? c.isMp : !c.isMp))
+    .filter((c) => !q.trim() || `${c.fullName} ${c.district || ''} ${partyById(db, c.partyId)?.name || ''}`.toLowerCase().includes(q.trim().toLowerCase()));
   const parties = listParties(db);
   const run = async (fn, ok) => {
     try { await fn(); if (ok) toast.success(ok); } catch (e) { toast.error(e.message); }
@@ -175,12 +199,25 @@ export default function ElectionManage() {
         </button>
       </div>
       <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'candidates'} className={`tab ${tab === 'candidates' ? 'active' : ''}`} onClick={() => setTab('candidates')}><Users size={15} /> Нэр дэвшигчид <span className="tab-count">{candidates.length}</span></button>
+        <button role="tab" aria-selected={tab === 'candidates'} className={`tab ${tab === 'candidates' ? 'active' : ''}`} onClick={() => setTab('candidates')}><Users size={15} /> Нэр дэвшигчид <span className="tab-count">{allCandidates.length}</span></button>
         <button role="tab" aria-selected={tab === 'parties'} className={`tab ${tab === 'parties' ? 'active' : ''}`} onClick={() => setTab('parties')}><Landmark size={15} /> Намууд <span className="tab-count">{parties.length}</span></button>
       </div>
       <div className="card">
+        {tab === 'candidates' && allCandidates.length > 0 && (
+          <div className="filters">
+            <div className="search grow">
+              <Search size={16} />
+              <input className="input" placeholder="Нэр, нам, тойргоор хайх…" value={q} onChange={(e) => setQ(e.target.value)} />
+            </div>
+            <select className="select auto" value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Төрлөөр шүүх">
+              <option value="">Бүгд</option>
+              <option value="mp">УИХ-ын гишүүд</option>
+              <option value="cand">Бусад нэр дэвшигч</option>
+            </select>
+          </div>
+        )}
         {tab === 'candidates' ? (
-          !candidates.length ? <Empty icon={Users} title="Нэр дэвшигч алга" text="«Нэр дэвшигч нэмэх» дарж эхлээрэй." /> : (
+          !candidates.length ? <Empty icon={Users} title={allCandidates.length ? 'Илэрц олдсонгүй' : 'Нэр дэвшигч алга'} text={allCandidates.length ? '' : '«Нэр дэвшигч нэмэх» дарж эхлээрэй.'} /> : (
             <div className="table-wrap"><table className="table">
               <thead><tr><th>Онцлох</th><th>Нэр</th><th>Нас</th><th>Нам</th><th>Тойрог</th><th /></tr></thead>
               <tbody>{candidates.map((c) => (
@@ -188,7 +225,7 @@ export default function ElectionManage() {
                   <td><button className={`btn btn-ghost btn-sm icon-only featured-toggle ${c.featured ? 'on' : ''}`} aria-pressed={c.featured}
                     title={c.featured ? 'Онцлохоос хасах' : 'Онцлох болгох'} onClick={() => run(() => setCandidateFeatured(user, c.id, !c.featured))}>
                     <Star size={15} fill={c.featured ? 'currentColor' : 'none'} /></button></td>
-                  <td><div className="row nowrap"><Portrait c={c} size="xs" /><span className="cell-title">{c.fullName}</span></div></td>
+                  <td><div className="row nowrap"><Portrait c={c} size="xs" /><span className="cell-title">{c.fullName}</span>{c.isMp && <span className="badge badge-blue">УИХ</span>}</div></td>
                   <td>{ageOf(c.birthYear) ?? '—'}</td>
                   <td>{partyById(db, c.partyId)?.name || <span className="muted">Бие даагч</span>}</td>
                   <td>{c.district || '—'}</td>

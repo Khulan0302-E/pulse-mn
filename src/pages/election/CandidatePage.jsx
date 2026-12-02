@@ -1,8 +1,8 @@
 // Нэр дэвшигчийн дэлгэрэнгүй: нас, нам, тойрог, боловсрол, өмнөх сонгуулийн түүх
 import { Link, useParams } from 'react-router-dom';
-import { ChevronRight, GraduationCap, Vote, Star } from 'lucide-react';
+import { ChevronRight, GraduationCap, Vote, Star, Building2, ExternalLink } from 'lucide-react';
 import { useDb } from '../../lib/useDb';
-import { candidateById, partyById, ageOf } from '../../api/election';
+import { candidateById, partyById, ageOf, socialLinksOf, GENDERS } from '../../api/election';
 import { Portrait, PartyChip } from './Election';
 import NotFound from '../NotFound';
 
@@ -18,26 +18,40 @@ export default function CandidatePage() {
   return (
     <div className="container page narrow-page">
       <nav className="crumbs">
-        <Link to="/songuuli">Сонгууль</Link><ChevronRight size={14} /><span>{c.fullName}</span>
+        <Link to={c.isMp ? '/songuuli?tab=gishuud' : '/songuuli'}>{c.isMp ? 'УИХ-ын гишүүд' : 'Сонгууль'}</Link><ChevronRight size={14} /><span>{c.fullName}</span>
       </nav>
       <div className="card cand-profile" style={{ '--party': party?.color || 'var(--accent)' }}>
-        <Portrait c={c} size="xl" />
+        <div>
+          <Portrait c={c} size="xl" />
+          {/parliament\.mn/i.test(c.photoUrl || '') && <div className="photo-credit">Зураг: parliament.mn</div>}
+        </div>
         <div className="cand-profile-body">
+          {c.isMp && <span className="badge badge-blue mp-badge"><Building2 size={12} /> УИХ-ын гишүүн</span>}{' '}
           {c.featured && <span className="badge badge-amber"><Star size={12} /> Онцлох нэр дэвшигч</span>}
           <h1>{c.fullName}</h1>
           <PartyChip party={party} />
           <dl className="party-facts mt-16">
             <div><dt>Нас</dt><dd>{age ? `${age} (${c.birthYear} онд төрсөн)` : '—'}</dd></div>
             <div><dt>Тойрог</dt><dd>{c.district || '—'}</dd></div>
-            <div className="span-2"><dt>Одоогийн албан тушаал</dt><dd>{c.position || '—'}</dd></div>
+            {c.gender && <div><dt>Хүйс</dt><dd>{GENDERS[c.gender]}</dd></div>}
+            {c.electedCount > 0 && <div><dt>УИХ-д сонгогдсон</dt><dd>{c.electedCount} удаа</dd></div>}
+            <div className="span-2"><dt>Одоогийн албан тушаал</dt><dd>{c.position ? c.position.split(' · ').map((x) => <div key={x}>{x}</div>) : '—'}</dd></div>
+            {socialLinksOf(c).length > 0 && (
+              <div className="span-2"><dt>Сошиал хуудас</dt><dd className="social-links">
+                {socialLinksOf(c).map((u) => <a key={u} className="link" href={u} target="_blank" rel="noreferrer">{/facebook\.com/i.test(u) ? 'Facebook' : /x\.com|twitter\.com/i.test(u) ? 'X' : 'Холбоос'} <ExternalLink size={12} /></a>)}
+              </dd></div>
+            )}
           </dl>
+          {c.sourceUrl && (
+            <p className="muted small mt-16">Эх сурвалж: <a className="link" href={c.sourceUrl} target="_blank" rel="noreferrer">{c.sourceUrl.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]} <ExternalLink size={11} /></a></p>
+          )}
         </div>
       </div>
 
       {c.bio && (
         <section className="card mt-16"><div className="card-body">
           <h2 className="h-title">Танилцуулга</h2>
-          {c.bio.split(/\n+/).map((p, i) => <p key={i}>{p}</p>)}
+          {c.bio.split(/\n+/).map((p, i) => (/:$/.test(p) ? <h3 key={i} className="bio-sub">{p.slice(0, -1)}</h3> : <p key={i}>{p}</p>))}
         </div></section>
       )}
 
