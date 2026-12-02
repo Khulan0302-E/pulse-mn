@@ -1,9 +1,10 @@
 // Сонгууль: онцлох нэр дэвшигчид, бүх нэр дэвшигчид, намууд
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Search, Star, Users, Landmark, CalendarDays, ChevronRight } from 'lucide-react';
+import { Search, Star, Users, Landmark, CalendarDays, ChevronRight, Building2 } from 'lucide-react';
 import { useDb } from '../../lib/useDb';
-import { listCandidates, listParties, partyById, partyMembers, ageOf, partyAge } from '../../api/election';
+import { listCandidates, listParties, listMps, partyById, partyMembers, ageOf, partyAge } from '../../api/election';
+import ParliamentCharts from '../../components/ParliamentCharts';
 import { Empty } from '../../components/ui';
 
 export const initials = (name = '') =>
@@ -34,6 +35,7 @@ function CandidateCard({ c, party }) {
       <div className="cand-body">
         <h3>{c.fullName}</h3>
         <div className="cand-meta">
+          {c.isMp && <span>{(c.position || 'УИХ-ын гишүүн').split(' · ')[0]}</span>}
           {age && <span>{age} настай</span>}
           {c.district && <span>{c.district}</span>}
         </div>
@@ -73,10 +75,10 @@ function FeaturedCandidates({ list, db }) {
   );
 }
 
-function CandidatesTab({ db }) {
+function CandidatesTab({ db, mps = false }) {
   const [q, setQ] = useState('');
   const [party, setParty] = useState('');
-  const all = listCandidates(db);
+  const all = mps ? listMps(db) : listCandidates(db).filter((c) => !c.isMp);
   const list = all
     .filter((c) => !party || (party === 'none' ? !c.partyId : c.partyId === Number(party)))
     .filter((c) => !q.trim() || `${c.fullName} ${c.district || ''}`.toLowerCase().includes(q.trim().toLowerCase()));
@@ -94,7 +96,7 @@ function CandidatesTab({ db }) {
         </select>
       </div>
       {!list.length ? (
-        <Empty icon={Users} title={all.length ? 'Илэрц олдсонгүй' : 'Нэр дэвшигчийн мэдээлэл хараахан ороогүй байна'} />
+        <Empty icon={Users} title={all.length ? 'Илэрц олдсонгүй' : mps ? 'УИХ-ын гишүүдийн мэдээлэл хараахан ороогүй байна' : 'Нэр дэвшигчийн мэдээлэл хараахан ороогүй байна'} />
       ) : (
         <div className="cand-grid">
           {list.map((c) => <CandidateCard key={c.id} c={c} party={partyById(db, c.partyId)} />)}
@@ -137,8 +139,16 @@ function PartiesTab({ db }) {
 export default function Election() {
   const db = useDb();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'namuud' ? 'namuud' : 'ner-devshigchid';
+  const mpCount = listMps(db).length;
+  const candCount = (db.candidates || []).length - mpCount;
+  const asked = params.get('tab');
+  const tab = ['namuud', 'gishuud', 'ner-devshigchid'].includes(asked) ? asked : mpCount && !candCount ? 'gishuud' : 'ner-devshigchid';
   const featured = listCandidates(db).filter((c) => c.featured).slice(0, 6);
+  const tabBtn = (id, icon, label, count) => (
+    <button role="tab" aria-selected={tab === id} className={`tab ${tab === id ? 'active' : ''}`} onClick={() => setParams({ tab: id })}>
+      {icon} {label} <span className="tab-count">{count}</span>
+    </button>
+  );
   return (
     <div className="container page">
       <div className="election-hero">
@@ -146,16 +156,16 @@ export default function Election() {
         <h1>Нэр дэвшигчид ба намууд</h1>
         <p className="muted">Нэр дэвшигч бүрийн нас, боловсрол, өмнөх сонгуулийн оролцоо, намын мэдээллийг нэг дороос.</p>
       </div>
+      <ParliamentCharts db={db} />
       <FeaturedCandidates list={featured} db={db} />
       <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'ner-devshigchid'} className={`tab ${tab === 'ner-devshigchid' ? 'active' : ''}`} onClick={() => setParams({})}>
-          <Users size={15} /> Нэр дэвшигчид <span className="tab-count">{(db.candidates || []).length}</span>
-        </button>
-        <button role="tab" aria-selected={tab === 'namuud'} className={`tab ${tab === 'namuud' ? 'active' : ''}`} onClick={() => setParams({ tab: 'namuud' })}>
-          <Landmark size={15} /> Намууд <span className="tab-count">{(db.parties || []).length}</span>
-        </button>
+        {tabBtn('ner-devshigchid', <Users size={15} />, 'Нэр дэвшигчид', candCount)}
+        {tabBtn('gishuud', <Building2 size={15} />, 'УИХ-ын гишүүд', mpCount)}
+        {tabBtn('namuud', <Landmark size={15} />, 'Намууд', (db.parties || []).length)}
       </div>
-      <div className="card"><div className="card-body">{tab === 'namuud' ? <PartiesTab db={db} /> : <CandidatesTab db={db} />}</div></div>
+      <div className="card"><div className="card-body">
+        {tab === 'namuud' ? <PartiesTab db={db} /> : <CandidatesTab key={tab} db={db} mps={tab === 'gishuud'} />}
+      </div></div>
     </div>
   );
 }

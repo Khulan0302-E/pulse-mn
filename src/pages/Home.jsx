@@ -1,5 +1,5 @@
 // FR-PUB-004: нүүр хуудсанд мэдээг төрлөөр ангилан харуулах
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { Newspaper } from 'lucide-react';
 import { useDb } from '../lib/useDb';
 import { CATEGORIES } from '../lib/constants';
@@ -8,8 +8,6 @@ import NewsCard, { LeadStory, CatLabel } from '../components/NewsCard';
 import { WeatherCard, FxCard } from '../components/InfoWidgets';
 import FeaturedCarousel from '../components/FeaturedCarousel';
 import LatestShowcase from '../components/LatestShowcase';
-import MongoliaMap from '../components/MongoliaMap';
-import { useAimagCounts } from './AimagNews';
 import { Empty } from '../components/ui';
 import { timeAgo } from '../lib/format';
 import NotFound from './NotFound';
@@ -37,8 +35,6 @@ function Popular({ list }) {
 export default function Home() {
   useDb();
   const { slug } = useParams();
-  const nav = useNavigate();
-  const aimagCounts = useAimagCounts();
   const cat = slug ? CATEGORIES.find((c) => c.slug === slug) : null;
   if (slug && !cat) return <NotFound />;
 
@@ -96,18 +92,6 @@ export default function Home() {
                 </>
               )}
             </>
-          )}
-
-          {!cat && all.length > 0 && (
-            <section className="cat-section">
-              <div className="cat-section-head" style={{ '--c': 'var(--accent)' }}>
-                <h2>Аймгаар мэдээ</h2>
-                <Link to="/aimag" className="link">Газрын зураг →</Link>
-              </div>
-              <div className="card card-body">
-                <MongoliaMap compact counts={aimagCounts} onSelect={(a) => nav(`/aimag/${encodeURIComponent(a)}`)} />
-              </div>
-            </section>
           )}
 
           {!cat && (
