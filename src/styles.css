@@ -857,3 +857,5 @@ a.party-chip:hover { border-color: var(--party); }
 .mlp-article.is-dragging .mlp-zone-hint { opacity: 1; }
 .mlp-article.is-dragging .mlp-zone.has { outline-color: rgba(36, 72, 216, 0.25); }
 .mlp-zone.over, .mlp-article.is-dragging .mlp-zone.over { background: #dbe4ff; outline-color: var(--accent); }
+.reg-row { grid-template-columns: 90px 1fr; }
+.social-links { display: flex; flex-wrap: wrap; gap: 6px 14px; }

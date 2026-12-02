@@ -659,3 +659,7 @@ create policy media_update on public.media for update
                  and (n.journalist_id = public.my_profile_id() or public.is_staff())));
 
 notify pgrst, 'reload schema';
+
+-- 2026-12-02: намын бүртгэлийн дугаар, сошиал хуудас (өгөгдлийг update-2026-12-02.sql оруулна)
+alter table public.parties add column if not exists reg_no int;
+alter table public.parties add column if not exists social_links text;

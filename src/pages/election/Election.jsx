@@ -118,7 +118,7 @@ function PartiesTab({ db }) {
               {p.logoUrl ? <img src={p.logoUrl} alt="" className="party-logo" /> : <span className="party-logo party-logo-empty">{(p.shortName || p.name).slice(0, 3)}</span>}
               <div>
                 <h3>{p.name}</h3>
-                {p.shortName && <span className="muted small">{p.shortName}</span>}
+                <span className="muted small">{[p.regNo && `№${p.regNo}`, p.shortName].filter(Boolean).join(' · ')}</span>
               </div>
             </div>
             <dl className="party-facts">
