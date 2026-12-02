@@ -672,3 +672,4 @@ alter table public.candidates add column if not exists source_url    varchar(500
 alter table public.candidates add column if not exists social_links  text;
 
 -- 2026-12-03: «Чөлөөт» (free_posts, free_comments, free_reactions, free_reports) болон намын лого → supabase/update-2026-12-03.sql
+-- 2026-12-03 (2): Чөлөөт нийтлэлийн зураг, бичлэг → supabase/update-2026-12-03-media.sql
