@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { Bell, LogOut, LayoutDashboard, ChevronDown, WifiOff, User } from 'lucide-react';
+import { Bell, LogOut, LayoutDashboard, ChevronDown, WifiOff, User, Vote, MessagesSquare } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useDb } from '../lib/useDb';
 import { CATEGORIES, ROLE_LABELS } from '../lib/constants';
@@ -133,15 +133,6 @@ function Header() {
         <Link to="/" className="logo-link" aria-label="Freshest News нүүр">
           <Logo />
         </Link>
-        <nav className="catnav" aria-label="Мэдээний ангилал">
-          <NavLink to="/" end>Нүүр</NavLink>
-          {CATEGORIES.map((c) => (
-            <NavLink key={c.id} to={`/category/${c.slug}`}>{c.name}</NavLink>
-          ))}
-          <NavLink to="/aimag">Аймгууд</NavLink>
-          <NavLink to="/songuuli" className="nav-election">Сонгууль</NavLink>
-          <NavLink to="/cholot">Чөлөөт</NavLink>
-        </nav>
         <div className="header-actions">
           {user ? (
             <>
@@ -162,6 +153,22 @@ function Header() {
               <Link to="/register" className="btn btn-primary btn-sm">Бүртгүүлэх</Link>
             </>
           )}
+        </div>
+      </div>
+      {/* Хоёр дахь мөр: ангиллууд (багтахгүй бол гүйлгэнэ) + үргэлж харагдах Сонгууль, Чөлөөт */}
+      <div className="header-nav">
+        <div className="container header-nav-inner">
+          <nav className="catnav" aria-label="Мэдээний ангилал">
+            <NavLink to="/" end>Нүүр</NavLink>
+            {CATEGORIES.map((c) => (
+              <NavLink key={c.id} to={`/category/${c.slug}`}>{c.name}</NavLink>
+            ))}
+            <NavLink to="/aimag">Аймгууд</NavLink>
+          </nav>
+          <nav className="nav-pinned" aria-label="Онцлох хэсгүүд">
+            <NavLink to="/songuuli" className="pin pin-election"><Vote size={15} /> Сонгууль</NavLink>
+            <NavLink to="/cholot" className="pin pin-free"><MessagesSquare size={15} /> Чөлөөт</NavLink>
+          </nav>
         </div>
       </div>
     </header>

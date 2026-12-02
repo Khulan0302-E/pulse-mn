@@ -3,6 +3,7 @@
 // Эрхийг серверийн RLS, триггер хамгаална (update-2026-12-03.sql).
 import { isRemote, supabase } from '../lib/supabase';
 import { fromRow, translateError } from '../lib/remote';
+import { removePostMedia } from '../lib/feedMedia';
 
 export const FEED_ENABLED = isRemote;
 export const POST_MAX = 2000;
@@ -54,7 +55,8 @@ async function hydrate(posts, userId = null) {
     ? (await run(supabase.from('free_reactions').select('post_id, user_id, kind').in('post_id', all.map((p) => p.id)))).map(fromRow)
     : [];
   const mine = userId && all.length
-    ? new Set((await run(supabase.from('free_posts').select('repost_of').eq('author_id', userId).eq('body', '').in('repost_of', all.map((p) => p.id)))).map((r) => r.repost_of))
+    ? new Set((await run(supabase.from('free_posts').select('repost_of, media').eq('author_id', userId).eq('body', '').in('repost_of', all.map((p) => p.id))))
+      .filter((r) => !(r.media || []).length).map((r) => r.repost_of))
     : new Set();
   const byId = new Map(all.map((p) => [p.id, { ...p, reactions: reactions.filter((r) => r.postId === p.id), iReposted: mine.has(p.id) }]));
   return posts.map((p) => ({ ...byId.get(p.id), original: p.repostOf ? byId.get(p.repostOf) || null : undefined }));
@@ -99,19 +101,20 @@ export async function resolveReports({ postId = null, commentId = null }) {
   await run(q);
 }
 
-export async function createPost({ body = '', repostOf = null, userId = null }) {
+export async function createPost({ body = '', repostOf = null, media = [], userId = null }) {
   need();
   const text = String(body || '').trim();
-  if (!text && !repostOf) throw new Error('Юу хэлэхийг хүсэж байгаагаа бичнэ үү.');
+  if (!text && !repostOf && !media.length) throw new Error('Юу хэлэхийг хүсэж байгаагаа бичих эсвэл зураг хавсаргана уу.');
   if (text.length > POST_MAX) throw new Error(`Нийтлэл ${POST_MAX} тэмдэгтээс хэтрэхгүй.`);
-  const rows = await run(supabase.from('free_posts').insert({ body: text, repost_of: repostOf }).select('*'));
+  const rows = await run(supabase.from('free_posts').insert({ body: text, repost_of: repostOf, media }).select('*'));
   return (await hydrate(rows.map(fromRow), userId))[0];
 }
 
-export async function deletePost(id) {
+export async function deletePost(id, media = []) {
   need();
   const rows = await run(supabase.from('free_posts').delete().eq('id', id).select('id'));
   if (!rows?.length) throw new Error('Танд энэ нийтлэлийг устгах эрх байхгүй байна.');
+  await removePostMedia(media);
 }
 
 export async function setPostHidden(id, hidden) {
@@ -133,7 +136,9 @@ export async function react(postId, userId, kind) {
 /** Тайлбаргүй дахин нийтлэлээ буцаах */
 export async function undoRepost(postId, userId) {
   need();
-  await run(supabase.from('free_posts').delete().eq('repost_of', postId).eq('author_id', userId).eq('body', ''));
+  const rows = await run(supabase.from('free_posts').select('id, media').eq('repost_of', postId).eq('author_id', userId).eq('body', ''));
+  const plain = (rows || []).filter((r) => !(r.media || []).length).map((r) => r.id);
+  if (plain.length) await run(supabase.from('free_posts').delete().in('id', plain));
 }
 
 export async function listComments(postId) {

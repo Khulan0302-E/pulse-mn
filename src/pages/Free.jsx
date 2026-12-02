@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  MessageCircle, Repeat2, MoreHorizontal, Flag, Trash2, EyeOff, Eye, Send, RefreshCw, MessagesSquare, ChevronLeft, Quote, CheckCircle2, Link2,
+  MessageCircle, Repeat2, MoreHorizontal, Flag, Trash2, EyeOff, Eye, Send, RefreshCw, MessagesSquare, ChevronLeft, ChevronRight, Quote, CheckCircle2, Link2,
+  ImagePlus, X, Play, AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -13,6 +14,64 @@ import {
   FEED_ENABLED, POST_MAX, COMMENT_MAX, REACTIONS, listPosts, getPost, listReports, resolveReports, createPost, deletePost,
   setPostHidden, react, undoRepost, listComments, addComment, deleteComment, report,
 } from '../api/feed';
+import { MAX_ATTACH, uploadPostMedia } from '../lib/feedMedia';
+
+const isPlainRepost = (p) => Boolean(p.repostOf) && !p.body.trim() && !(p.media || []).length;
+
+/** Зургийг бүтэн дэлгэцээр (← → товчоор шилжинэ) */
+function Lightbox({ media, start, onClose }) {
+  const [i, setI] = useState(start);
+  const n = media.length;
+  useEffect(() => {
+    const k = (e) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowRight') setI((x) => (x + 1) % n);
+      if (e.key === 'ArrowLeft') setI((x) => (x - 1 + n) % n);
+    };
+    document.addEventListener('keydown', k);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', k); document.body.style.overflow = prev; };
+  }, [n, onClose]);
+  const m = media[i];
+  return (
+    <div className="fp-lightbox" role="dialog" aria-modal="true" aria-label="Зураг" onClick={onClose}>
+      <button type="button" className="fp-lb-close" aria-label="Хаах" onClick={onClose}><X size={22} /></button>
+      {n > 1 && <button type="button" className="fp-lb-nav prev" aria-label="Өмнөх" onClick={(e) => { e.stopPropagation(); setI((i - 1 + n) % n); }}><ChevronLeft size={26} /></button>}
+      <div className="fp-lb-stage" onClick={(e) => e.stopPropagation()}>
+        {m.type === 'video' ? <video src={m.url} controls autoPlay playsInline /> : <img src={m.url} alt="" />}
+      </div>
+      {n > 1 && <button type="button" className="fp-lb-nav next" aria-label="Дараах" onClick={(e) => { e.stopPropagation(); setI((i + 1) % n); }}><ChevronRight size={26} /></button>}
+      {n > 1 && <div className="fp-lb-count">{i + 1} / {n}</div>}
+    </div>
+  );
+}
+
+/** Нийтлэлийн зураг, бичлэгийн тор (1–4) */
+function MediaGrid({ media = [] }) {
+  const [open, setOpen] = useState(null);
+  if (!media.length) return null;
+  const single = media.length === 1 ? media[0] : null;
+  const ratio = single?.w && single?.h ? Math.min(Math.max(single.w / single.h, 0.6), 2) : null;
+  return (
+    <>
+      <div className={`fp-media fp-media-${media.length}`}>
+        {media.map((m, i) => (
+          m.type === 'video' ? (
+            <div key={m.url} className="fp-media-item" style={single && ratio ? { aspectRatio: ratio } : undefined}>
+              <video src={m.url} controls preload="metadata" playsInline />
+            </div>
+          ) : (
+            <button key={m.url} type="button" className="fp-media-item" style={single && ratio ? { aspectRatio: ratio } : undefined} onClick={() => setOpen(i)} aria-label="Зургийг томоор харах">
+              <img src={m.url} alt="" loading="lazy" />
+            </button>
+          )
+        ))}
+      </div>
+      {open !== null && <Lightbox media={media.filter((m) => m.type === 'image')} start={media.filter((m, j) => m.type === 'image' && j < open).length} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
 
 const STAFF = [ROLES.EDITOR, ROLES.ADMIN];
 const AVATAR_COLORS = ['#2448d8', '#0f9f6e', '#c2410c', '#6d28d9', '#be185d', '#0e7490', '#a16207', '#4d7c0f'];
@@ -222,6 +281,13 @@ function Embedded({ p }) {
     <Link to={`/cholot/${p.id}`} className="fp-embed">
       <AuthorLine p={p} small />
       {p.body && <div className="fp-text">{p.body.length > 280 ? `${p.body.slice(0, 280)}…` : p.body}</div>}
+      {(p.media || []).length > 0 && (
+        <div className="fp-embed-media">
+          {p.media.slice(0, 4).map((m) => (m.type === 'video'
+            ? <span key={m.url} className="fp-embed-thumb fp-embed-video"><Play size={18} /></span>
+            : <img key={m.url} className="fp-embed-thumb" src={m.url} alt="" loading="lazy" />))}
+        </div>
+      )}
     </Link>
   );
 }
@@ -229,7 +295,7 @@ function Embedded({ p }) {
 /** Нэг нийтлэл. Тайлбаргүй дахин нийтлэл бол эх нийтлэлийг нь харуулж, үйлдлүүд эх нийтлэл дээр хийгдэнэ. */
 function PostCard({ post, user, onChange, onRemove, onQuote, defaultOpen = false, toast }) {
   const isStaff = STAFF.includes(user?.role);
-  const plainRepost = post.repostOf && !post.body.trim();
+  const plainRepost = isPlainRepost(post);
   const target = plainRepost ? post.original : post;
   const [showComments, setShowComments] = useState(defaultOpen);
   const [ask, setAsk] = useState(null);
@@ -271,7 +337,7 @@ function PostCard({ post, user, onChange, onRemove, onQuote, defaultOpen = false
     }
   };
   const removePost = async (p) => {
-    try { await deletePost(p.id); onRemove({ id: p.id }); toast.success('Устгалаа.'); } catch (e) { toast.error(e.message); }
+    try { await deletePost(p.id, p.authorId === user?.id || isStaff ? p.media : []); onRemove({ id: p.id }); toast.success('Устгалаа.'); } catch (e) { toast.error(e.message); }
   };
   const toggleHidden = async (p) => {
     try { await setPostHidden(p.id, !p.hidden); onChange(p.id, { hidden: !p.hidden }); toast.success(p.hidden ? 'Дахин ил болголоо.' : 'Нийтлэлийг нуулаа.'); } catch (e) { toast.error(e.message); }
@@ -298,6 +364,7 @@ function PostCard({ post, user, onChange, onRemove, onQuote, defaultOpen = false
       </div>
       {target.hidden && <div className="fp-hidden-note"><EyeOff size={14} /> Редактор нуусан — зөвхөн танд болон редакторт харагдана.</div>}
       {target.body && <PostText text={target.body} />}
+      <MediaGrid media={target.media} />
       {target.repostOf && <Embedded p={target.original} />}
 
       <div className="fp-stats">
@@ -347,12 +414,53 @@ function RepostButton({ reposted, busy, onRepost, onQuote }) {
 
 function Composer({ user, onPosted, toast, quote = null, onCancel, autoFocus }) {
   const [text, setText] = useState('');
+  const [items, setItems] = useState([]); // { key, preview, type, status: 'up'|'ok'|'err', media, error }
   const [busy, setBusy] = useState(false);
+  const [drag, setDrag] = useState(false);
+  const fileRef = useRef(null);
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  useEffect(() => () => itemsRef.current.forEach((it) => URL.revokeObjectURL(it.preview)), []);
+
+  const addFiles = (list) => {
+    const files = [...list].filter((f) => /^(image|video)\//.test(f.type) || /\.(jpe?g|png|webp|mp4|webm|mov)$/i.test(f.name || ''));
+    if (!files.length) return;
+    const room = MAX_ATTACH - itemsRef.current.length;
+    if (room <= 0) { toast.error(`Нэг нийтлэлд ${MAX_ATTACH} хүртэл зураг, бичлэг хавсаргана.`); return; }
+    if (files.length > room) toast.info(`Эхний ${room} файлыг л нэмлээ (дээд тал нь ${MAX_ATTACH}).`);
+    files.slice(0, room).forEach((f) => {
+      const key = `${Date.now()}-${Math.random()}`;
+      const type = /^video\//.test(f.type) || /\.(mp4|webm|mov)$/i.test(f.name || '') ? 'video' : 'image';
+      setItems((l) => [...l, { key, type, preview: URL.createObjectURL(f), status: 'up' }]);
+      uploadPostMedia(f)
+        .then((media) => setItems((l) => l.map((x) => (x.key === key ? { ...x, status: 'ok', media } : x))))
+        .catch((e) => {
+          setItems((l) => l.map((x) => (x.key === key ? { ...x, status: 'err', error: e.message } : x)));
+          toast.error(e.message || 'Файл байршуулж чадсангүй.');
+        });
+    });
+  };
+  const removeItem = (key) => setItems((l) => {
+    const it = l.find((x) => x.key === key);
+    if (it) URL.revokeObjectURL(it.preview);
+    return l.filter((x) => x.key !== key);
+  });
+  const onPaste = (e) => {
+    const files = [...(e.clipboardData?.files || [])];
+    if (files.length) { e.preventDefault(); addFiles(files); }
+  };
+  const uploading = items.some((x) => x.status === 'up');
+  const ready = items.filter((x) => x.status === 'ok').map((x) => x.media);
+  const canPost = !busy && !uploading && (text.trim() || ready.length || quote);
+
   const submit = async () => {
+    if (!canPost) return;
     setBusy(true);
     try {
-      const p = await createPost({ body: text, repostOf: quote?.id || null, userId: user.id });
+      const p = await createPost({ body: text, repostOf: quote?.id || null, media: ready, userId: user.id });
+      items.forEach((it) => URL.revokeObjectURL(it.preview));
       setText('');
+      setItems([]);
       onPosted(p);
       toast.success('Нийтэллээ.');
     } catch (e) {
@@ -363,20 +471,43 @@ function Composer({ user, onPosted, toast, quote = null, onCancel, autoFocus }) 
   };
   const left = POST_MAX - text.length;
   return (
-    <div className={quote ? 'fp-composer fp-composer-modal' : 'card fp-composer'}>
+    <div className={`${quote ? 'fp-composer fp-composer-modal' : 'card fp-composer'} ${drag ? 'is-drag' : ''}`}
+      onDragOver={(e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); setDrag(true); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDrag(false); }}
+      onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}>
       <div className="fp-composer-row">
         <Avatar id={user.id} name={user.fullName} />
         <textarea className="fp-input" rows={quote ? 3 : 2} maxLength={POST_MAX} autoFocus={autoFocus}
           placeholder={quote ? 'Энэ нийтлэлийн талаар юу бодож байна?' : `${(user.fullName || '').split(' ').pop() || 'Та'}, юу бодож байна?`}
-          value={text} onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && text.trim()) submit(); }} />
+          value={text} onChange={(e) => setText(e.target.value)} onPaste={onPaste}
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) submit(); }} />
       </div>
+      {items.length > 0 && (
+        <div className="fp-attach-list">
+          {items.map((it) => (
+            <div key={it.key} className={`fp-attach ${it.status}`} title={it.error || ''}>
+              {it.type === 'video' ? <video src={it.preview} muted playsInline /> : <img src={it.preview} alt="" />}
+              {it.type === 'video' && <span className="fp-attach-badge"><Play size={12} /></span>}
+              {it.status === 'up' && <span className="fp-attach-state"><Spinner /></span>}
+              {it.status === 'err' && <span className="fp-attach-state err"><AlertCircle size={20} /></span>}
+              <button type="button" className="fp-attach-x" aria-label="Хасах" onClick={() => removeItem(it.key)}><X size={14} /></button>
+            </div>
+          ))}
+        </div>
+      )}
       {quote && <Embedded p={quote} />}
+      {drag && <div className="fp-drop-hint">Зураг, бичлэгээ энд тавина уу</div>}
       <div className="fp-composer-foot">
-        <span className={`small ${left < 100 ? 'danger-text' : 'muted'}`}>{text.length ? `${left} тэмдэгт үлдсэн` : 'Бусдыг хүндэтгэж, үнэн зөв мэдээлэл хуваалцъя.'}</span>
+        <button type="button" className="btn btn-ghost btn-sm fp-attach-btn" onClick={() => fileRef.current?.click()} disabled={items.length >= MAX_ATTACH}
+          title="Зураг (JPG, PNG, WEBP) эсвэл бичлэг (MP4, WEBM ≤50 MB). Ctrl+V-ээр хуулсан зургаа шууд оруулж болно.">
+          <ImagePlus size={17} /> Зураг / бичлэг
+        </button>
+        <input ref={fileRef} type="file" hidden multiple accept="image/jpeg,image/png,image/webp,image/*,video/mp4,video/webm"
+          onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }} />
+        <span className={`small fp-count ${left < 100 ? 'danger-text' : 'muted'}`}>{text.length ? `${left}` : ''}</span>
         <span className="fp-composer-btns">
           {onCancel && <button className="btn btn-secondary btn-sm" onClick={onCancel}>Болих</button>}
-          <button className="btn btn-primary btn-sm" disabled={busy || (!text.trim() && !quote)} onClick={submit}>{busy ? 'Нийтэлж байна…' : 'Нийтлэх'}</button>
+          <button className="btn btn-primary btn-sm" disabled={!canPost} onClick={submit}>{busy ? 'Нийтэлж байна…' : uploading ? 'Байршуулж байна…' : 'Нийтлэх'}</button>
         </span>
       </div>
     </div>
@@ -396,7 +527,7 @@ function useFeedState() {
   const remove = useCallback((what, created) => {
     if (created) { setPosts((list) => [created, ...list]); return; }
     setPosts((list) => list.filter((p) => (what.id ? p.id !== what.id && p.repostOf !== what.id
-      : !(p.repostOf === what.repostOf && p.authorId === what.authorId && !p.body.trim()))));
+      : !(p.repostOf === what.repostOf && p.authorId === what.authorId && isPlainRepost(p)))));
   }, []);
   return { posts, setPosts, change, remove };
 }
@@ -419,14 +550,14 @@ function ReportsPanel({ user, toast }) {
         <span className="muted small">{[...new Set(g.reasons.map((r) => r.reason))].join(' · ')}</span>
       </div>
       {g.post ? (
-        <div className="fp-report-target"><AuthorLine p={g.post} small />{g.post.body && <div className="fp-text">{g.post.body}</div>}{g.post.hidden && <span className="badge">Нуусан</span>}</div>
+        <div className="fp-report-target"><AuthorLine p={g.post} small />{g.post.body && <div className="fp-text">{g.post.body}</div>}<MediaGrid media={g.post.media} />{g.post.hidden && <span className="badge">Нуусан</span>}</div>
       ) : (
         <div className="fp-report-target"><span className="muted small">Сэтгэгдэл · {g.comment.authorName} · {timeAgo(g.comment.createdAt)}</span><div className="fp-text">{g.comment.body}</div></div>
       )}
       <div className="fp-report-actions">
         <button className="btn btn-secondary btn-sm" onClick={() => act(() => resolveReports({ postId: g.post?.id, commentId: g.comment?.id }), 'Зөрчилгүй гэж тэмдэглэлээ.')}><CheckCircle2 size={14} /> Зөрчилгүй</button>
         {g.post && !g.post.hidden && <button className="btn btn-secondary btn-sm" onClick={() => act(async () => { await setPostHidden(g.post.id, true); await resolveReports({ postId: g.post.id }); }, 'Нийтлэлийг нуулаа.')}><EyeOff size={14} /> Нуух</button>}
-        <button className="btn btn-danger btn-sm" onClick={() => act(() => (g.post ? deletePost(g.post.id) : deleteComment(g.comment.id)), 'Устгалаа.')}><Trash2 size={14} /> Устгах</button>
+        <button className="btn btn-danger btn-sm" onClick={() => act(() => (g.post ? deletePost(g.post.id, g.post.media) : deleteComment(g.comment.id)), 'Устгалаа.')}><Trash2 size={14} /> Устгах</button>
       </div>
     </div>
   ));
