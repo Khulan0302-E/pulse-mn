@@ -813,6 +813,37 @@ a.party-chip:hover { border-color: var(--party); }
 .aimag-chip:hover { border-color: var(--accent); }
 .aimag-chip.active { background: var(--ink); border-color: var(--ink); color: #fff; }
 .aimag-chip.active span { color: #c9cdd6; }
+
+/* Газрын зураг — цаг агаарын давхарга */
+.mn-toolbar { gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.mn-switch { min-width: 260px; }
+.mn-map.is-weather .mn-aimag { stroke: rgba(255, 255, 255, 0.9); }
+.mn-wx-icon { color: var(--ink); }
+.mn-wx-icon svg { overflow: visible; }
+.mn-wx-temp { font-size: 15px; font-weight: 700; fill: var(--ink); text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: rgba(255, 255, 255, 0.85); stroke-width: 3px; }
+.mn-wx-name { font-size: 10.5px; font-weight: 500; fill: var(--ink-2); text-anchor: middle; dominant-baseline: middle; paint-order: stroke; stroke: rgba(255, 255, 255, 0.75); stroke-width: 2.5px; }
+.mn-wx.is-selected .mn-wx-icon { color: #fff; }
+.mn-wx-temp.is-selected, .mn-wx-name.is-selected { fill: #fff; stroke: rgba(0, 0, 0, 0.35); }
+.mn-tip-wx { display: inline-flex; align-items: center; gap: 5px; color: #fff !important; font-weight: 600; }
+.mn-legend-temp { gap: 8px !important; }
+.mn-legend-temp i { width: 120px !important; height: 8px !important; border-radius: 99px !important; }
+
+/* Сонгосон аймгийн цаг агаарын карт */
+.aimag-wx { padding: 16px 18px 12px; }
+.aimag-wx-now { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.aimag-wx-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: var(--accent-soft); color: var(--accent); }
+.aimag-wx-temp { font-size: 28px; font-weight: 700; line-height: 1.1; }
+.aimag-wx-facts { display: flex; gap: 18px; margin: 0 0 0 auto; }
+.aimag-wx-facts dt { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; }
+.aimag-wx-facts dd { margin: 2px 0 0; font-weight: 600; }
+.aimag-wx-days { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.aimag-wx-day { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border-radius: var(--radius-sm); background: var(--surface-2); }
+.aimag-wx .widget-foot { margin-top: 10px; }
+@media (max-width: 640px) {
+  .mn-wx-temp { font-size: 19px; }
+  .mn-wx-name { display: none; }
+  .aimag-wx-facts { margin-left: 0; }
+}
 .meta-link:hover { color: var(--accent); text-decoration: underline; }
 @media (max-width: 640px) { .mn-label { font-size: 17px; } }
 
